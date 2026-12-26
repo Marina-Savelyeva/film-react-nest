@@ -1,9 +1,11 @@
+import { Expose } from 'class-transformer';
+
 export class ScheduleDto {
-  id: string;
-  daytime: string;
-  hall: string;
-  rows: number;
-  seats: number;
-  price: number;
-  taken: string[];
+  @Expose() id: string;
+  @Expose() daytime: string;
+  @Expose() hall: string;
+  @Expose() rows: number;
+  @Expose() seats: number;
+  @Expose() price: number;
+  @Expose() taken: string[];
 }

@@ -1,42 +1,39 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { Film, FilmDocument } from './schemas/film.schema';
+import { plainToInstance } from 'class-transformer';
+import { FilmRepository } from './repositories/film.repository';
 import { FilmsResponseDto } from './dto/films-response.dto';
 import { ScheduleResponseDto } from './dto/schedule-response.dto';
+import { FilmDto } from './dto/film.dto';
+import { ScheduleDto } from './dto/schedule.dto';
 
 @Injectable()
 export class FilmsService {
-  constructor(@InjectModel(Film.name) private filmModel: Model<FilmDocument>) {}
+  constructor(private readonly filmRepository: FilmRepository) {}
 
   async findAll(): Promise<FilmsResponseDto> {
-    const films = await this.filmModel.find().lean().exec();
-    return {
-      total: films.length,
-      items: films.map((film) => ({
-        id: film.id,
-        rating: film.rating,
-        director: film.director,
-        tags: film.tags,
-        title: film.title,
-        about: film.about,
-        description: film.description,
-        image: film.image,
-        cover: film.cover,
-      })),
-    };
+    const films = await this.filmRepository.findAll();
+    const items = plainToInstance(FilmDto, films, {
+      excludeExtraneousValues: true,
+    });
+    return plainToInstance(
+      FilmsResponseDto,
+      { total: items.length, items },
+      { excludeExtraneousValues: true },
+    );
   }
 
   async findSchedule(filmId: string): Promise<ScheduleResponseDto> {
-    const film = await this.filmModel.findOne({ id: filmId }).lean().exec();
-
+    const film = await this.filmRepository.findById(filmId);
     if (!film || !film.schedule) {
       throw new NotFoundException(`Film with id ${filmId} not found`);
     }
-
-    return {
-      total: film.schedule.length,
-      items: film.schedule,
-    };
+    const items = plainToInstance(ScheduleDto, film.schedule, {
+      excludeExtraneousValues: true,
+    });
+    return plainToInstance(
+      ScheduleResponseDto,
+      { total: items.length, items },
+      { excludeExtraneousValues: true },
+    );
   }
 }

@@ -1,15 +1,20 @@
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 
 export const configProvider = {
-  imports: [ConfigModule.forRoot()],
   provide: 'CONFIG',
   inject: [ConfigService],
-  useFactory: (config: ConfigService): AppConfig => ({
-    database: {
-      driver: config.get<string>('DATABASE_DRIVER', 'mongodb'),
-      url: config.get<string>('DATABASE_URL', 'mongodb://localhost:27017/afisha'),
-    },
-  }),
+  useFactory: (config: ConfigService): AppConfig => {
+    const url = config.get<string>('DATABASE_URL');
+    if (!url) {
+      throw new Error('DATABASE_URL is not set in .env');
+    }
+    return {
+      database: {
+        driver: config.get<string>('DATABASE_DRIVER', 'mongodb'),
+        url,
+      },
+    };
+  },
 };
 
 export interface AppConfig {

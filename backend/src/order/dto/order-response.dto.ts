@@ -1,10 +1,14 @@
+import { Expose, Type } from 'class-transformer';
 import { TicketDto } from './ticket.dto';
 
 export class OrderResponseTicketDto extends TicketDto {
-  id: string;
+  @Expose() id: string;
 }
 
 export class OrderResponseDto {
-  total: number;
+  @Expose() total: number;
+
+  @Expose()
+  @Type(() => OrderResponseTicketDto)
   items: OrderResponseTicketDto[];
 }

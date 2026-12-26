@@ -1,57 +1,69 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { Film, FilmDocument } from '../films/schemas/film.schema';
+import { randomUUID } from 'crypto';
+import { plainToInstance } from 'class-transformer';
+import { FilmRepository } from '../films/repositories/film.repository';
 import { OrderRequestDto } from './dto/order-request.dto';
 import { OrderResponseDto } from './dto/order-response.dto';
-import { randomUUID } from 'crypto';
 
 @Injectable()
 export class OrderService {
-  constructor(@InjectModel(Film.name) private filmModel: Model<FilmDocument>) {}
+  constructor(private readonly filmRepository: FilmRepository) {}
 
   async createOrder(order: OrderRequestDto): Promise<OrderResponseDto> {
-    // 1. Проверяем, не заняты ли места
+    const seen = new Set<string>();
     for (const ticket of order.tickets) {
-      const film = await this.filmModel.findOne({ id: ticket.film }).lean();
-      const schedule = film?.schedule?.find((s) => s.id === ticket.session);
+      const key = `${ticket.film}|${ticket.session}|${ticket.row}:${ticket.seat}`;
+      if (seen.has(key)) {
+        throw new BadRequestException(
+          `Duplicate seat ${ticket.row}:${ticket.seat} in request`,
+        );
+      }
+      seen.add(key);
+    }
 
+    for (const ticket of order.tickets) {
+      const schedule = await this.filmRepository.findSchedule(
+        ticket.film,
+        ticket.session,
+      );
       if (!schedule) {
         throw new BadRequestException('Session not found');
       }
+    }
 
-      const seatKey = `${ticket.row}:${ticket.seat}`;
-      if (schedule.taken.includes(seatKey)) {
-        throw new BadRequestException(`Seat ${seatKey} is already taken`);
+    const grouped = new Map<
+      string,
+      { film: string; session: string; seats: string[] }
+    >();
+    for (const ticket of order.tickets) {
+      const key = `${ticket.film}|${ticket.session}`;
+      if (!grouped.has(key)) {
+        grouped.set(key, {
+          film: ticket.film,
+          session: ticket.session,
+          seats: [],
+        });
+      }
+      grouped.get(key)!.seats.push(`${ticket.row}:${ticket.seat}`);
+    }
+
+    for (const { film, session, seats } of grouped.values()) {
+      const ok = await this.filmRepository.reserveSeats(film, session, seats);
+      if (!ok) {
+        throw new BadRequestException(
+          `One or more seats are already taken for session ${session}`,
+        );
       }
     }
 
-    // 2. Добавляем занятые места через $addToSet
-    for (const ticket of order.tickets) {
-      const seatKey = `${ticket.row}:${ticket.seat}`;
-
-      await this.filmModel.updateOne(
-        {
-          id: ticket.film,
-          'schedule.id': ticket.session,
-        },
-        {
-          $addToSet: {
-            'schedule.$.taken': seatKey,
-          },
-        },
-      );
-    }
-
-    // 3. Возвращаем результат с id
     const items = order.tickets.map((ticket) => ({
       ...ticket,
       id: randomUUID(),
     }));
-
-    return {
-      total: items.length,
-      items,
-    };
+    return plainToInstance(
+      OrderResponseDto,
+      { total: items.length, items },
+      { excludeExtraneousValues: true },
+    );
   }
 }

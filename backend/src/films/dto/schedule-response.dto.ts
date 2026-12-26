@@ -1,6 +1,10 @@
+import { Expose, Type } from 'class-transformer';
 import { ScheduleDto } from './schedule.dto';
 
 export class ScheduleResponseDto {
-  total: number;
+  @Expose() total: number;
+
+  @Expose()
+  @Type(() => ScheduleDto)
   items: ScheduleDto[];
 }
