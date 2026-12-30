@@ -1,10 +1,5 @@
 import { Expose } from 'class-transformer';
-import {
-  IsString,
-  IsInt,
-  IsPositive,
-  IsISO8601,
-} from 'class-validator';
+import { IsString, IsInt, IsPositive, IsISO8601 } from 'class-validator';
 
 export class TicketDto {
   @Expose() @IsString() film: string;
